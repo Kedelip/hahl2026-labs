@@ -1,0 +1,17 @@
+# Stage 1 of the lab: a deliberately naive image.
+#  - full-size base image
+#  - everything is copied before dependencies are installed (no layer caching)
+#  - runs as root
+#  - starts through a shell wrapper, so SIGTERM never reaches the application
+#  - no HEALTHCHECK
+FROM python:3.12
+
+WORKDIR /app
+
+COPY . .
+
+RUN pip install -r requirements.txt
+
+EXPOSE 8000
+
+CMD ["sh", "scripts/start-naive.sh"]
