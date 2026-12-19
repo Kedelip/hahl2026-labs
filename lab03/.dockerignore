@@ -1,0 +1,42 @@
+# VCS
+.git
+.gitignore
+.gitattributes
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Not needed inside the image
+Dockerfile*
+docker-compose*.yml
+compose*.yml
+README.md
+docs/
+*.md
+*.log
+*.zip
+*.bin
+tmp/
+
+# Monitoring configs and load tests are not part of the image
+grafana/
+prometheus/
+k6/
+nginx/
