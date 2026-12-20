@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Topic offsets and consumer group lag
+  - job_name: kafka-exporter
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
+
+  # Producer and consumer replicas are discovered through Docker DNS,
+  # so scaling with `--scale` is picked up automatically.
+  - job_name: producer
+    dns_sd_configs:
+      - names: ["producer"]
+        type: A
+        port: 8000
+        refresh_interval: 5s
+
+  - job_name: consumer
+    dns_sd_configs:
+      - names: ["consumer"]
+        type: A
+        port: 8000
+        refresh_interval: 5s
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

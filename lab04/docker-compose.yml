@@ -1,0 +1,171 @@
+name: lab04
+
+x-client: &client
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: lab04-clients:latest
+  depends_on:
+    kafka-init:
+      condition: service_completed_successfully
+  networks:
+    - lab-net
+  # No automatic restart: a killed producer or consumer must stay down during the experiments.
+  restart: "no"
+  stop_grace_period: 15s
+
+services:
+  # Single-node Kafka in KRaft mode (broker + controller in one process, no ZooKeeper).
+  kafka:
+    image: apache/kafka:3.9.0
+    hostname: kafka
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # PLAINTEXT - clients inside the Docker network, EXTERNAL - clients on the host machine.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_EXTERNAL_PORT:-29092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # Single broker: internal topics cannot be replicated.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created explicitly by kafka-init with the desired number of partitions.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: ${TOPIC_PARTITIONS:-3}
+    ports:
+      - "${KAFKA_EXTERNAL_PORT:-29092}:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # One-shot job: creates the topic with the desired number of partitions and registers
+  # the consumer group at offset 0, so that lag is reported before the first consumer starts.
+  kafka-init:
+    image: apache/kafka:3.9.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      TOPIC: ${TOPIC_NAME:-lab04-events}
+      PARTITIONS: ${TOPIC_PARTITIONS:-3}
+      GROUP: ${CONSUMER_GROUP:-lab04-consumers}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        BIN=/opt/kafka/bin
+        BS=kafka:9092
+        $$BIN/kafka-topics.sh --bootstrap-server $$BS --create --if-not-exists \
+          --topic "$$TOPIC" --partitions "$$PARTITIONS" --replication-factor 1
+        if ! $$BIN/kafka-consumer-groups.sh --bootstrap-server $$BS --list | grep -qx "$$GROUP"; then
+          $$BIN/kafka-consumer-groups.sh --bootstrap-server $$BS --group "$$GROUP" --topic "$$TOPIC" \
+            --reset-offsets --to-earliest --execute || echo "group will be created by the first consumer"
+        fi
+        $$BIN/kafka-topics.sh --bootstrap-server $$BS --describe --topic "$$TOPIC"
+    networks:
+      - lab-net
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    environment:
+      KAFKA_CLUSTERS_0_NAME: lab04
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    ports:
+      - "${KAFKA_UI_PORT:-8080}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # Exposes topic offsets and consumer group lag as Prometheus metrics.
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.8.0
+    command:
+      - --kafka.server=kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # Scale with:  docker compose up -d --scale producer=N --scale consumer=M
+  producer:
+    <<: *client
+    command: ["python", "-m", "app.producer"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: ${TOPIC_NAME:-lab04-events}
+      PRODUCER_RATE: ${PRODUCER_RATE:-30}
+
+  consumer:
+    <<: *client
+    command: ["python", "-m", "app.consumer"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: ${TOPIC_NAME:-lab04-events}
+      KAFKA_GROUP_ID: ${CONSUMER_GROUP:-lab04-consumers}
+      CONSUMER_DELAY_MS: ${CONSUMER_DELAY_MS:-100}
+      KAFKA_SESSION_TIMEOUT_MS: ${CONSUMER_SESSION_TIMEOUT_MS:-10000}
+      KAFKA_ASSIGNMENT_STRATEGY: ${CONSUMER_ASSIGNMENT_STRATEGY:-range}
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/lab04-kafka.json
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 5s
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+networks:
+  lab-net:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:
