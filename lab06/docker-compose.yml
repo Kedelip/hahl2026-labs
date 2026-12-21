@@ -1,0 +1,70 @@
+name: lab06
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab06
+      POSTGRES_USER: lab06
+      POSTGRES_PASSWORD: local_lab06
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U lab06 -d lab06"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--save","","--appendonly","no"]
+    restart: "no"
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+
+  catalog-service:
+    build: .
+    ports: ["127.0.0.1:8060:8000"]
+    environment:
+      DSN: postgresql://lab06:local_lab06@db:5432/lab06
+      RUN_ID: ${RUN_ID:-demo}
+      MODE: ${LAB_MODE:-aside}
+      TTL: ${LAB_TTL:-120}
+      JITTER: ${LAB_JITTER:-0}
+      DB_DELAY_MS: ${LAB_DELAY:-100}
+      SINGLE_FLIGHT: ${LAB_SINGLE:-0}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/stats',timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 25
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["127.0.0.1:9060:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["127.0.0.1:3060:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /boards/lab.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/boards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  pg-data:
+  prom-data:
+  grafana-data:

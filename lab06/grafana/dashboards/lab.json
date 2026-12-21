@@ -1,0 +1,802 @@
+{
+  "title": "Lab 06 | Catalog cache and load",
+  "uid": "lab06",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Client requests / s",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_requests_total[10s]))",
+          "refId": "A",
+          "legendFormat": "Client requests / s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Cache hit ratio",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"hit\"}[10s])) / clamp_min((sum(rate(catalog_events_total{kind=\"hit\"}[10s])) + sum(rate(catalog_events_total{kind=\"miss\"}[10s]))), 0.001)",
+          "refId": "A",
+          "legendFormat": "Cache hit ratio",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Endpoint p95",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"endpoint\"}[10s])))",
+          "refId": "A",
+          "legendFormat": "Endpoint p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Endpoint p99",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"endpoint\"}[10s])))",
+          "refId": "A",
+          "legendFormat": "Endpoint p99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Client requests, database loads and Redis operations",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_requests_total[10s]))",
+          "refId": "A",
+          "legendFormat": "client",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"db\"}[10s]))",
+          "refId": "B",
+          "legendFormat": "PostgreSQL",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"read\"}[10s]))",
+          "refId": "C",
+          "legendFormat": "Redis reads",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"write\"}[10s]))",
+          "refId": "D",
+          "legendFormat": "Redis writes",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "GET /products/{id} latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"endpoint\"}[10s])))",
+          "refId": "A",
+          "legendFormat": "p50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"endpoint\"}[10s])))",
+          "refId": "B",
+          "legendFormat": "p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"endpoint\"}[10s])))",
+          "refId": "C",
+          "legendFormat": "p99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "PostgreSQL load time including pool wait",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"load\"}[10s])))",
+          "refId": "A",
+          "legendFormat": "p50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"load\"}[10s])))",
+          "refId": "B",
+          "legendFormat": "p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"load\"}[10s])))",
+          "refId": "C",
+          "legendFormat": "p99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Redis read and fill latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"read\"}[10s])))",
+          "refId": "A",
+          "legendFormat": "read p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_duration_seconds_bucket{op=\"write\"}[10s])))",
+          "refId": "B",
+          "legendFormat": "write p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Cache lookups and shared loads",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"hit\"}[10s]))",
+          "refId": "A",
+          "legendFormat": "hit",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"miss\"}[10s]))",
+          "refId": "B",
+          "legendFormat": "miss",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"joined\"}[10s]))",
+          "refId": "C",
+          "legendFormat": "joined",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Concurrent database loads",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "catalog_db_inflight",
+          "refId": "A",
+          "legendFormat": "in flight",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Cache hit ratio",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"hit\"}[10s])) / clamp_min((sum(rate(catalog_events_total{kind=\"hit\"}[10s])) + sum(rate(catalog_events_total{kind=\"miss\"}[10s]))), 0.001)",
+          "refId": "A",
+          "legendFormat": "hits / lookups",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Failures during the outage",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "localprom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"redis_error\"}[10s]))",
+          "refId": "A",
+          "legendFormat": "Redis errors",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_events_total{kind=\"db_error\"}[10s]))",
+          "refId": "B",
+          "legendFormat": "DB errors",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        },
+        {
+          "expr": "sum(rate(catalog_requests_total{status=\"503\"}[10s]))",
+          "refId": "C",
+          "legendFormat": "HTTP 503",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "localprom"
+          },
+          "range": true
+        }
+      ]
+    }
+  ]
+}

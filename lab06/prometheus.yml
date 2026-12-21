@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 2s
+  scrape_timeout: 1500ms
+scrape_configs:
+  - job_name: catalog-service
+    static_configs:
+      - targets: ["catalog-service:8000"]

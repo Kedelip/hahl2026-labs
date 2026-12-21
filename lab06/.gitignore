@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.run.env
+.venv/
+evidence/
+*.log
+*.zip
+.idea/
+.vscode/

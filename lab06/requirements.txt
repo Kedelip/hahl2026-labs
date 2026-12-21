@@ -1,0 +1,4 @@
+aiohttp==3.12.15
+redis==5.2.1
+asyncpg==0.30.0
+prometheus-client==0.22.1
